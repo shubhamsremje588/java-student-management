@@ -5,11 +5,15 @@ import com.studentmanagement.model.Student;
 import com.studentmanagement.repository.StudentRepository;
 import com.studentmanagement.service.StudentService;
 import com.studentmanagement.util.GradeCalculator;
+import com.studentmanagement.util.StudentFileManager;
 
+import java.io.IOException;
 import java.io.PrintStream;
 import java.util.Scanner;
 
 public class Main {
+
+    private static final String FILE_PATH = "data/students.dat";
 
     private final Scanner scanner;
     private final PrintStream output;
@@ -39,7 +43,6 @@ public class Main {
     }
 
     private void registerStudent() {
-
         output.print("Enter student ID: ");
         long studentId;
 
@@ -98,7 +101,6 @@ public class Main {
     }
 
     private void searchStudent() {
-
         output.print("Enter student ID: ");
         long studentId;
 
@@ -126,7 +128,6 @@ public class Main {
     }
 
     private void updateStudent() {
-
         output.print("Enter student ID: ");
         long studentId;
 
@@ -165,7 +166,6 @@ public class Main {
     }
 
     private void deleteStudent() {
-
         output.print("Enter student ID: ");
         long studentId;
 
@@ -184,6 +184,7 @@ public class Main {
         }
     }
 
+
     private void addMarks() {
 
         output.print("Enter student ID: ");
@@ -196,26 +197,54 @@ public class Main {
             return;
         }
 
-        output.print("Enter student mark (0 - 100): ");
-        int mark;
+        Student student;
 
         try {
-            mark = Integer.parseInt(scanner.nextLine());
-        } catch (NumberFormatException e) {
-            output.println("Invalid mark");
+            student = service.getStudentById(studentId);
+        } catch (IllegalArgumentException e) {
+            output.println(e.getMessage());
             return;
         }
 
-        try {
-            service.addMark(studentId, mark);
-            output.println("Marks added successfully");
-        } catch (IllegalArgumentException e) {
-            output.println(e.getMessage());
+        int remainingMarks = 5 - student.getMarkCount();
+
+        if (remainingMarks == 0) {
+            output.println("All five subject marks have already been entered.");
+            return;
         }
+
+        int[] marks = new int[remainingMarks];
+
+        // Collect and validate all remaining marks first
+        for (int i = 0; i < remainingMarks; i++) {
+
+            int subjectNumber = student.getMarkCount() + i + 1;
+
+            output.print("Enter mark for subject " + subjectNumber + " (0-100): ");
+
+            try {
+                marks[i] = Integer.parseInt(scanner.nextLine());
+            } catch (NumberFormatException e) {
+                output.println("Invalid mark. No marks were saved.");
+                return;
+            }
+
+            if (marks[i] < 0 || marks[i] > 100) {
+                output.println("Marks must be between 0 and 100. No marks were saved.");
+                return;
+            }
+        }
+
+        // Save marks only after all inputs are valid
+        for (int mark : marks) {
+            service.addMark(studentId, mark);
+        }
+
+        output.println("All marks added successfully!");
     }
 
-    private void viewStudentReport() {
 
+    private void viewStudentReport() {
         output.print("Enter student ID: ");
         long studentId;
 
@@ -258,9 +287,7 @@ public class Main {
     }
 
     public void run() {
-
         while (true) {
-
             showMenu();
 
             int choice;
@@ -297,11 +324,40 @@ public class Main {
 
         StudentRepository repository = new StudentRepository();
         StudentService service = new StudentService(repository);
+        StudentFileManager fileManager = new StudentFileManager();
+
+        // Load saved students
+        try {
+            Student[] savedStudents = fileManager.loadStudents(FILE_PATH);
+
+            for (Student student : savedStudents) {
+                repository.addStudent(student);
+            }
+
+            System.out.println(savedStudents.length + " students loaded.");
+
+        } catch (IOException | IllegalArgumentException e) {
+            System.out.println("Failed to load student records: " + e.getMessage());
+            scanner.close();
+            return;
+        }
 
         Main app = new Main(scanner, System.out, service);
 
-        app.run();
+        try {
+            app.run();
+        } finally {
 
-        scanner.close();
+            // Save students before exiting
+            try {
+                fileManager.saveStudents(service.getAllStudents(), FILE_PATH);
+                System.out.println("Student records saved successfully.");
+
+            } catch (IOException | IllegalArgumentException e) {
+                System.out.println("Failed to save student records: " + e.getMessage());
+            }
+
+            scanner.close();
+        }
     }
 }

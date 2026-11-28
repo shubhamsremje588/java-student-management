@@ -42,3 +42,6 @@ build/
 
 # Logs
 *.log
+
+# Runtime student data
+/data/

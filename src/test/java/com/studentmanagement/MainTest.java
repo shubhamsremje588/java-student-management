@@ -116,18 +116,22 @@ class MainTest {
     @Test
     void shouldAddMarks() {
 
-        service.registerStudent(
-                101L, "Rahul", "Sharma", "rahul@example.com", 21
-        );
+        service.registerStudent(101L, "Rahul", "Sharma",
+                "rahul@example.com", 21);
 
-        runApp("6\n101\n85\n0\n");
+        runApp("6\n101\n85\n90\n75\n80\n70\n0\n");
 
         Student student = repository.findById(101L);
 
         assertNotNull(student);
-        assertEquals(1, student.getMarkCount());
-        assertEquals(85, student.getMarks()[0]);
-        assertTrue(output.toString().contains("Marks added successfully"));
+        assertEquals(5, student.getMarkCount());
+
+        assertArrayEquals(
+                new int[]{85, 90, 75, 80, 70},
+                student.getMarks()
+        );
+
+        assertTrue(output.toString().contains("All marks added successfully!"));
     }
 
     @Test
